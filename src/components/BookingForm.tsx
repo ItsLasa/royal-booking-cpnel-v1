@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { apiGet, apiPost } from "@/lib/api/client";
+import { apiGet, apiGetOrThrow, apiPost } from "@/lib/api/client";
 import { lkr } from "@/lib/bookingData";
 import Icon from "@/components/Icon";
 
@@ -116,8 +116,8 @@ export function BookingForm() {
     }));
     try {
       const [pkgs, extras, occ] = await Promise.all([
-        apiGet<PublicPackage[]>("/public/packages"),
-        apiGet<PublicAddOn[]>("/public/add-ons"),
+        apiGetOrThrow<PublicPackage[]>("/public/packages"),
+        apiGetOrThrow<PublicAddOn[]>("/public/add-ons"),
         apiGet<OccupiedData>("/availability/occupied").catch(() => null),
       ]);
       if (!pkgs || pkgs.length === 0) {
@@ -406,34 +406,34 @@ export function BookingForm() {
   return (
     <section className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-margin-mobile py-12 md:px-margin-desktop lg:grid-cols-[1.2fr_0.8fr] font-open-sans">
       <div>
-        <p className="mb-4 text-xl font-semibold uppercase tracking-widest text-tertiary">Direct Reservation</p>
-        <h1 className="mb-4 text-headline-lg-mobile font-bold text-primary text-[42px]">Book Royal Mansion Resort Villa</h1>
+        <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-tertiary">Direct Reservation</p>
+        <h1 className="mb-3 text-headline-lg-mobile font-bold leading-tight text-primary md:text-[42px]">Book Royal Mansion Resort Villa</h1>
         <p className="mb-8 max-w-2xl text-body-lg text-on-surface-variant">Select dates, guests, add-ons, and payment preference. Final availability and pricing are verified again on the server before payment.</p>
 
         {/* Step 1: Availability Search Bar & Date Picker */}
-        <div className="border border-outline-variant/60 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between border-b border-outline-variant/30 pb-3">
+        <div className="border border-outline-variant/60 bg-white p-5 shadow-sm sm:p-6 md:p-8">
+          <div className="mb-6 flex items-center justify-between border-b border-outline-variant/30 pb-4">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-tertiary">Step 1</span>
-              <h2 className="text-xl font-bold text-primary">Check Availability & Dates</h2>
+              <h2 className="mt-0.5 text-xl font-bold text-primary">Check Availability &amp; Dates</h2>
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-5 md:grid-cols-2">
             {/* Location */}
-            <div className="grid gap-2">
-              <span className="text-primary font-medium">Location</span>
-              <div className="flex items-center gap-2 border border-outline-variant bg-surface-container-low px-3 py-3 text-on-surface">
-                <Icon name="location_on" className="text-tertiary text-lg shrink-0" />
-                <span className="text-sm font-medium truncate">Royal Mansion, Pussallawa, Sri Lanka</span>
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="text-sm font-medium text-primary">Location</span>
+              <div className="flex h-12 w-full items-center gap-2 border border-outline-variant bg-surface-container-low px-3.5 text-on-surface">
+                <Icon name="location_on" className="shrink-0 text-lg text-tertiary" />
+                <span className="truncate text-sm font-medium">Royal Mansion, Pussallawa, Sri Lanka</span>
               </div>
             </div>
 
             {/* Package / Villa Option */}
-            <label className="grid gap-2 text-primary font-medium">
-              Package
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">
+              <span>Package</span>
               <select
-                className="border border-outline-variant bg-white p-3 font-normal"
+                className="h-12 w-full min-w-0 truncate border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none"
                 value={form.packageId}
                 onChange={(e) => {
                   const newPkg = e.target.value;
@@ -450,10 +450,10 @@ export function BookingForm() {
             </label>
 
             {/* Check-in Date */}
-            <label className="grid gap-2 text-primary font-medium">
-              Check-in
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">
+              <span>Check-in</span>
               <input
-                className="border border-outline-variant p-3 font-normal"
+                className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none"
                 type="date"
                 min={toDateInput(new Date())}
                 value={form.checkInDate}
@@ -470,10 +470,10 @@ export function BookingForm() {
             </label>
 
             {/* Check-out Date */}
-            <label className="grid gap-2 text-primary font-medium">
-              Check-out
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">
+              <span>Check-out</span>
               <input
-                className="border border-outline-variant p-3 font-normal"
+                className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none"
                 type="date"
                 min={form.checkInDate || toDateInput(new Date())}
                 value={form.checkOutDate}
@@ -490,13 +490,13 @@ export function BookingForm() {
             </label>
 
             {/* Guests */}
-            <label className="grid gap-2 text-primary font-medium">
-              Adults
-              <input className="border border-outline-variant p-3 font-normal" type="number" min="1" value={form.adults} onChange={(e) => setForm({ ...form, adults: Number(e.target.value) })} />
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">
+              <span>Adults</span>
+              <input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" type="number" min="1" value={form.adults} onChange={(e) => setForm({ ...form, adults: Number(e.target.value) })} />
             </label>
-            <label className="grid gap-2 text-primary font-medium">
-              Children
-              <input className="border border-outline-variant p-3 font-normal" type="number" min="0" value={form.children} onChange={(e) => setForm({ ...form, children: Number(e.target.value) })} />
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">
+              <span>Children</span>
+              <input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" type="number" min="0" value={form.children} onChange={(e) => setForm({ ...form, children: Number(e.target.value) })} />
             </label>
 
             {/* Overlap warning if dates are occupied according to admin calendar */}
@@ -553,10 +553,10 @@ export function BookingForm() {
         </div>
 
         {/* Step 2: Guest Details & Final Hold */}
-        <div className="mt-8 border border-outline-variant/60 bg-white p-6 shadow-sm">
-          <div className="mb-4 border-b border-outline-variant/30 pb-3">
+        <div className="mt-8 border border-outline-variant/60 bg-white p-5 shadow-sm sm:p-6 md:p-8">
+          <div className="mb-6 border-b border-outline-variant/30 pb-4">
             <span className="text-xs font-semibold uppercase tracking-wider text-tertiary">Step 2</span>
-            <h2 className="text-xl font-bold text-primary">Guest Information & Reservation</h2>
+            <h2 className="mt-0.5 text-xl font-bold text-primary">Guest Information &amp; Reservation</h2>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">

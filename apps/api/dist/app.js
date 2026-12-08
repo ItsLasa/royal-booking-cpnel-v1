@@ -102,7 +102,8 @@ function createApp() {
     }));
     // API router with CORS, rate limiting, and JSON parsing
     const apiRouter = express_1.default.Router();
-    apiRouter.use((0, cors_1.default)({ origin: env_1.env.FRONTEND_URL, credentials: true }));
+    const allowedOrigins = Array.from(new Set([env_1.env.FRONTEND_URL, env_1.env.API_URL].filter(Boolean)));
+    apiRouter.use((0, cors_1.default)({ origin: allowedOrigins, credentials: true }));
     apiRouter.use((0, express_rate_limit_1.default)({ windowMs: 60_000, limit: 120 }));
     apiRouter.use(express_1.default.json({ limit: "15mb" }));
     apiRouter.use(publicRoutes_1.publicRoutes, paymentRoutes_1.paymentRoutes, adminAuthRoutes_1.adminAuthRoutes, adminRoutes_1.adminRoutes, bookingAdminRoutes_1.bookingAdminRoutes, paymentAdminRoutes_1.paymentAdminRoutes, rateAdminRoutes_1.rateAdminRoutes, roomAdminRoutes_1.roomAdminRoutes, housekeepingRoutes_1.housekeepingRoutes, maintenanceRoutes_1.maintenanceRoutes, guestRoutes_1.guestRoutes, reportRoutes_1.reportRoutes, staffRoutes_1.staffRoutes, settingsRoutes_1.settingsRoutes, auditRoutes_1.auditRoutes, cronRoutes_1.cronRoutes, calendarRoutes_1.calendarRoutes);

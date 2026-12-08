@@ -117,7 +117,7 @@ export function BookingForm() {
     try {
       const [pkgs, extras, occ] = await Promise.all([
         apiGetOrThrow<PublicPackage[]>("/public/packages"),
-        apiGetOrThrow<PublicAddOn[]>("/public/add-ons"),
+        apiGet<PublicAddOn[]>("/public/add-ons").catch(() => null),
         apiGet<OccupiedData>("/availability/occupied").catch(() => null),
       ]);
       if (!pkgs || pkgs.length === 0) {
@@ -132,9 +132,11 @@ export function BookingForm() {
       const initial = slug ? pkgs.find((pkg) => pkg.slug === slug) : undefined;
       setForm((prev) => ({ ...prev, packageId: (initial ?? pkgs[0]).id }));
       setLoadState("ready");
-    } catch {
+    } catch (err) {
+      console.error("BookingForm load error:", err);
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : "";
       setLoadState("error");
-      setLoadMessage("Could not reach the booking service. Please make sure the API and database are running, then try again.");
+      setLoadMessage(`Could not reach the booking service. Please make sure the API and database are running, then try again.${detail}`);
     }
   }, []);
 
@@ -560,14 +562,14 @@ export function BookingForm() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <label className="grid gap-2 text-primary font-medium">First name<input className="border border-outline-variant p-3 font-normal" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} /></label>
-            <label className="grid gap-2 text-primary font-medium">Last name<input className="border border-outline-variant p-3 font-normal" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></label>
-            <label className="grid gap-2 text-primary font-medium">Email<input className="border border-outline-variant p-3 font-normal" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-            <label className="grid gap-2 text-primary font-medium">Phone<input className="border border-outline-variant p-3 font-normal" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-            <label className="grid gap-2 text-primary font-medium md:col-span-2">
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">First name<input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} /></label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">Last name<input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">Email<input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary">Phone<input className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary md:col-span-2">
               Payment preference
               <select
-                className="border border-outline-variant p-3 font-normal bg-white"
+                className="h-12 w-full min-w-0 border border-outline-variant bg-white px-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none"
                 value={form.paymentOption}
                 onChange={(e) => handlePaymentOptionChange(e.target.value)}
               >
@@ -575,20 +577,20 @@ export function BookingForm() {
                 <option value="FULL">Pay full amount</option>
               </select>
             </label>
-            <label className="grid gap-2 text-primary font-medium md:col-span-2">Special requests<textarea className="min-h-28 border border-outline-variant p-3 font-normal" value={form.specialRequests} onChange={(e) => setForm({ ...form, specialRequests: e.target.value })} /></label>
+            <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-primary md:col-span-2">Special requests<textarea className="min-h-28 w-full min-w-0 border border-outline-variant bg-white p-3.5 text-sm font-normal text-on-surface focus:border-primary focus:outline-none" value={form.specialRequests} onChange={(e) => setForm({ ...form, specialRequests: e.target.value })} /></label>
             {uniqueAddOns.length > 0 && (
               <div className="md:col-span-2">
                 <p className="mb-3 text-label-lg font-semibold uppercase tracking-widest text-primary">Available extras</p>
                 <div className="grid gap-2 sm:grid-cols-2">{uniqueAddOns.map((item) => (
-                  <label key={item.id} className="flex items-center gap-3 border border-outline-variant p-3 cursor-pointer">
+                  <label key={item.id} className="flex cursor-pointer items-center gap-3 border border-outline-variant bg-white p-3 text-sm text-on-surface">
                     <input type="checkbox" checked={selectedAddOns.has(item.id)} onChange={() => toggleAddOn(item.id)} />
-                    <span className="flex-1">{item.name}</span>
-                    <span className="text-on-surface-variant font-medium">{lkr(Number(item.price))}</span>
+                    <span className="flex-1 text-on-surface">{item.name}</span>
+                    <span className="font-medium text-on-surface-variant">{lkr(Number(item.price))}</span>
                   </label>
                 ))}</div>
               </div>
             )}
-            <label className="flex items-start gap-3 md:col-span-2 cursor-pointer"><input type="checkbox" checked={form.termsAccepted} onChange={(e) => setForm({ ...form, termsAccepted: e.target.checked })} />I agree to the booking terms, cancellation policy.</label>
+            <label className="flex cursor-pointer items-start gap-3 text-sm text-on-surface md:col-span-2"><input type="checkbox" className="mt-1" checked={form.termsAccepted} onChange={(e) => setForm({ ...form, termsAccepted: e.target.checked })} />I agree to the booking terms, cancellation policy.</label>
             <div className="md:col-span-2">
               <button
                 type="button"

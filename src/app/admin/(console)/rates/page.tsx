@@ -159,7 +159,7 @@ export default function RatesPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={rate.active ? "ACTIVE" : "INACTIVE"} label={rate.active ? `Priority ${rate.priority}` : "Disabled"} />
-                    <button onClick={() => setDeleteRate(rate)} className="rounded-md px-2 py-1 text-xs font-medium text-error hover:bg-error/5 dark:hover:bg-rose-500/10">Delete</button>
+                    <button onClick={() => setDeleteRate(rate)} className="rounded-md px-2 py-1 text-xs font-medium text-error hover:bg-error/5 dark:text-rose-400 dark:hover:bg-rose-500/10">Delete</button>
                   </div>
                 </div>
               ))}

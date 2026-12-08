@@ -110,7 +110,8 @@ export function createApp() {
 
   // API router with CORS, rate limiting, and JSON parsing
   const apiRouter = express.Router();
-  apiRouter.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
+  const allowedOrigins = Array.from(new Set([env.FRONTEND_URL, env.API_URL].filter(Boolean)));
+  apiRouter.use(cors({ origin: allowedOrigins, credentials: true }));
   apiRouter.use(rateLimit({ windowMs: 60_000, limit: 120 }));
   apiRouter.use(express.json({ limit: "15mb" }));
 

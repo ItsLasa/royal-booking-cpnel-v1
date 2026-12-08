@@ -153,7 +153,7 @@ export default function CalendarPage() {
                   <p className="text-sm font-normal">{block.reason}</p>
                   <p className="text-xs text-on-surface-variant dark:text-neutral-400">{block.unit?.name} · {formatDate(block.startDate)} → {formatDate(block.endDate)}</p>
                 </div>
-                <button onClick={() => removeBlock(block.id)} className="rounded-md px-2 py-1 text-xs font-normal text-error hover:bg-error/5 dark:hover:bg-rose-500/10">Unblock</button>
+                <button onClick={() => removeBlock(block.id)} className="rounded-md px-2 py-1 text-xs font-normal text-error hover:bg-error/5 dark:text-rose-400 dark:hover:bg-rose-500/10">Unblock</button>
               </div>
             ))}
           </div>

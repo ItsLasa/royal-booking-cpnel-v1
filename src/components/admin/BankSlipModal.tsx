@@ -191,7 +191,7 @@ export function BankSlipModal({
                   href={fullUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary underline hover:text-primary-hover font-medium"
+                  className="text-primary underline hover:text-primary-hover font-medium dark:text-emerald-400 dark:hover:text-emerald-300"
                 >
                   Click here to download / open in new tab
                 </a>

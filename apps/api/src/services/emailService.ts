@@ -48,14 +48,18 @@ export function getEmailTransporter(): Transporter | null {
       user: env.SMTP_USER,
       pass: env.SMTP_PASS,
     },
+    family: 4, // Prefer IPv4 to avoid IPv6 ETIMEDOUT in containers/cPanel
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
   };
 
-  if (env.SMTP_SERVICE) {
-    transportOptions.service = env.SMTP_SERVICE;
-  } else if (env.SMTP_HOST) {
+  // Prefer explicit SMTP_HOST when configured; fall back to SMTP_SERVICE
+  if (env.SMTP_HOST) {
     transportOptions.host = env.SMTP_HOST;
     transportOptions.port = env.SMTP_PORT || 587;
     transportOptions.secure = env.SMTP_SECURE || env.SMTP_PORT === 465;
+  } else if (env.SMTP_SERVICE) {
+    transportOptions.service = env.SMTP_SERVICE;
   }
 
   if (env.NODE_ENV !== "production") {

@@ -52,14 +52,18 @@ function getEmailTransporter() {
             user: env_1.env.SMTP_USER,
             pass: env_1.env.SMTP_PASS,
         },
+        family: 4, // Prefer IPv4 to avoid IPv6 ETIMEDOUT in containers/cPanel
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
     };
-    if (env_1.env.SMTP_SERVICE) {
-        transportOptions.service = env_1.env.SMTP_SERVICE;
-    }
-    else if (env_1.env.SMTP_HOST) {
+    // Prefer explicit SMTP_HOST when configured; fall back to SMTP_SERVICE
+    if (env_1.env.SMTP_HOST) {
         transportOptions.host = env_1.env.SMTP_HOST;
         transportOptions.port = env_1.env.SMTP_PORT || 587;
         transportOptions.secure = env_1.env.SMTP_SECURE || env_1.env.SMTP_PORT === 465;
+    }
+    else if (env_1.env.SMTP_SERVICE) {
+        transportOptions.service = env_1.env.SMTP_SERVICE;
     }
     if (env_1.env.NODE_ENV !== "production") {
         transportOptions.tls = { rejectUnauthorized: false };

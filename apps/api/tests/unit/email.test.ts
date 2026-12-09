@@ -114,6 +114,9 @@ describe("Nodemailer Email Service", () => {
 
     env.EMAIL_FROM = "Royal Mansion Resort <reservations@royalmansionresorts.com>";
     expect(getDefaultFromEmail()).toBe("Royal Mansion Resort <reservations@royalmansionresorts.com>");
+
+    env.EMAIL_FROM = '"Royal Mansion Resort <reservations@book.royalmansionresorts.com>"';
+    expect(getDefaultFromEmail()).toBe("Royal Mansion Resort <reservations@book.royalmansionresorts.com>");
   });
 
   it("should send email via Resend API when RESEND_API_KEY is configured", async () => {

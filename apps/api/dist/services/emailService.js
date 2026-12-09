@@ -23,11 +23,21 @@ function escapeHtml(str) {
         .replace(/'/g, "&#039;");
 }
 let cachedTransporter = null;
+function normalizeFromAddress(value) {
+    if (!value)
+        return undefined;
+    let trimmed = value.trim();
+    while ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+        (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+        trimmed = trimmed.slice(1, -1).trim();
+    }
+    return trimmed || undefined;
+}
 /**
  * Resolve the sender address for emails sent by Resend or Nodemailer.
  */
 function getDefaultFromEmail() {
-    const configuredFrom = env_1.env.EMAIL_FROM?.trim();
+    const configuredFrom = normalizeFromAddress(env_1.env.EMAIL_FROM);
     if (env_1.env.RESEND_API_KEY) {
         if (configuredFrom && !configuredFrom.includes("localhost") && !configuredFrom.includes("yourdomain.com")) {
             return configuredFrom;
@@ -136,7 +146,7 @@ async function sendViaResend(options) {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                from: options.from || getDefaultFromEmail(),
+                from: normalizeFromAddress(options.from) || getDefaultFromEmail(),
                 to: Array.isArray(options.to) ? options.to : [options.to],
                 subject: options.subject,
                 html: options.html,

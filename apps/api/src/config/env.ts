@@ -123,7 +123,18 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().optional().default(587),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
-  SMTP_SECURE: z.coerce.boolean().optional().default(false),
+  SMTP_SECURE: z
+    .preprocess((val) => {
+      if (typeof val === "boolean") return val;
+      if (typeof val === "string") {
+        const normalized = val.trim().toLowerCase();
+        if (normalized === "true" || normalized === "1" || normalized === "yes") return true;
+        if (normalized === "false" || normalized === "0" || normalized === "no" || normalized === "") return false;
+      }
+      return Boolean(val);
+    }, z.boolean())
+    .optional()
+    .default(false),
   CRON_SECRET: z.string().min(16).default(DEV_CRON_PLACEHOLDER),
   BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(15),
   MANAGE_BOOKING_TOKEN_SECRET: z.string().min(16).default(DEV_MANAGE_PLACEHOLDER),

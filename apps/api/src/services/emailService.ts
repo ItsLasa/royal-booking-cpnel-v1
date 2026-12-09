@@ -17,11 +17,18 @@ function escapeHtml(str: string | null | undefined): string {
 let cachedTransporter: Transporter | null = null;
 
 /**
- * Resolve the sender address for emails sent by Nodemailer.
+ * Resolve the sender address for emails sent by Resend or Nodemailer.
  */
 export function getDefaultFromEmail(): string {
-  if (env.EMAIL_FROM && !env.EMAIL_FROM.includes("resend.dev") && !env.EMAIL_FROM.includes("localhost")) {
-    return env.EMAIL_FROM;
+  const configuredFrom = env.EMAIL_FROM?.trim();
+  if (env.RESEND_API_KEY) {
+    if (configuredFrom && !configuredFrom.includes("localhost") && !configuredFrom.includes("yourdomain.com")) {
+      return configuredFrom;
+    }
+    return "Royal Mansion Resort <onboarding@resend.dev>";
+  }
+  if (configuredFrom && !configuredFrom.includes("resend.dev") && !configuredFrom.includes("localhost")) {
+    return configuredFrom;
   }
   if (env.SMTP_USER && env.SMTP_USER.includes("@")) {
     return `Royal Mansion Resort <${env.SMTP_USER}>`;
@@ -76,9 +83,30 @@ export function getEmailTransporter(): Transporter | null {
 }
 
 /**
- * Verify SMTP transport connection (useful for health checks & debugging).
+ * Verify email transport connection (Resend API if configured, otherwise Nodemailer SMTP).
  */
 export async function verifyEmailTransport(): Promise<boolean> {
+  if (env.RESEND_API_KEY) {
+    try {
+      const res = await fetch("https://api.resend.com/domains", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        },
+      });
+      if (res.ok) {
+        console.log("✅ [email-resend] Resend API key verified successfully.");
+        return true;
+      }
+      const json = (await res.json().catch(() => null)) as { message?: string; name?: string } | null;
+      console.error("❌ [email-resend] Resend API verification failed:", json?.message || json?.name || `HTTP ${res.status}`);
+      return false;
+    } catch (err) {
+      console.error("❌ [email-resend] Resend API verification error:", err);
+      return false;
+    }
+  }
+
   const transporter = getEmailTransporter();
   if (!transporter) {
     console.warn("⚠️ [email-nodemailer] Cannot verify: SMTP transporter is not configured.");
@@ -102,12 +130,44 @@ export interface SendMailOptions {
   from?: string;
 }
 
+async function sendViaResend(options: SendMailOptions): Promise<{ sent: boolean; messageId?: string; error?: string }> {
+  if (!env.RESEND_API_KEY) {
+    return { sent: false, error: "RESEND_API_KEY not configured" };
+  }
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: options.from || getDefaultFromEmail(),
+        to: Array.isArray(options.to) ? options.to : [options.to],
+        subject: options.subject,
+        html: options.html,
+        text: options.text,
+      }),
+    });
+    const json = (await res.json().catch(() => null)) as { id?: string; message?: string; name?: string } | null;
+    if (!res.ok) {
+      const errMsg = json?.message || json?.name || `HTTP ${res.status}`;
+      console.error(`❌ [email-resend] Failed sending email to ${options.to}:`, errMsg);
+      return { sent: false, error: errMsg };
+    }
+    console.log(`✅ [email-resend] Mail delivered to ${options.to} (ID: ${json?.id ?? "ok"})`);
+    return { sent: true, messageId: json?.id };
+  } catch (err: any) {
+    console.error(`❌ [email-resend] Error sending email to ${options.to}:`, err);
+    return { sent: false, error: err?.message || String(err) };
+  }
+}
+
 /**
- * Generic helper to send an email using Nodemailer.
+ * Generic helper to send an email using Resend HTTPS API (if configured) or Nodemailer SMTP.
  */
 export async function sendEmail(options: SendMailOptions): Promise<{ sent: boolean; messageId?: string; error?: string }> {
   const from = options.from || getDefaultFromEmail();
-  const transporter = getEmailTransporter();
 
   // Always write backup to disk
   try {
@@ -119,6 +179,11 @@ export async function sendEmail(options: SendMailOptions): Promise<{ sent: boole
     // Ignore log dir write errors
   }
 
+  if (env.RESEND_API_KEY) {
+    return sendViaResend({ ...options, from });
+  }
+
+  const transporter = getEmailTransporter();
   if (!transporter) {
     console.warn(`ℹ️ [email-nodemailer] SMTP not configured. Skipped sending to ${options.to}. Subject: ${options.subject}`);
     return { sent: false, error: "SMTP not configured" };
@@ -306,51 +371,32 @@ Contact: +94 76 400 1245 | info.royalmationresort@gmail.com
     let guestSent = false;
     let adminSent = false;
 
-    // Send emails using Nodemailer
-    const transporter = getEmailTransporter();
+    // 1. Send confirmation to Guest (via Resend HTTPS if configured, otherwise Nodemailer SMTP)
+    const guestResult = await sendEmail({
+      from: fromEmail,
+      to: guestEmailRaw,
+      subject,
+      html,
+      text: plainText,
+    });
+    guestSent = guestResult.sent;
 
-    if (transporter) {
-      // 1. Send confirmation to Guest
-      try {
-        await transporter.sendMail({
-          from: fromEmail,
-          to: guestEmailRaw,
-          subject,
-          html,
-          text: plainText,
-        });
-        guestSent = true;
-        console.log(`✅ [email-nodemailer] Booking summary delivered to guest: ${guestEmailRaw} (${booking.reference})`);
-      } catch (guestErr) {
-        console.warn(`⚠️ [email-nodemailer] Failed to deliver booking summary to guest (${guestEmailRaw}):`, guestErr);
-      }
-
-      // 2. Send notification to Resort Admin
-      if (adminEmail && adminEmail.toLowerCase() !== guestEmailRaw.toLowerCase()) {
-        try {
-          const adminHtml = `
-            <div style="background:#f0fdf4;border:1px solid #86efac;padding:12px 16px;margin-bottom:16px;border-radius:6px;font-family:sans-serif;font-size:13px;color:#166534;">
-              <strong>Admin Notification:</strong> A new booking submission was received from <strong>${guestName}</strong> (${guestEmail}, phone: ${guestPhone}).
-            </div>
-            ${html}
-          `;
-          await transporter.sendMail({
-            from: fromEmail,
-            to: adminEmail,
-            subject: `[Admin Alert - Guest: ${guestNameRaw}] ${subject}`,
-            html: adminHtml,
-            text: `[Admin Alert: New booking from ${guestNameRaw} (${guestEmailRaw})]\n\n${plainText}`,
-          });
-          adminSent = true;
-          console.log(`✅ [email-nodemailer] Booking alert delivered to admin: ${adminEmail} (${booking.reference})`);
-        } catch (adminErr) {
-          console.warn(`⚠️ [email-nodemailer] Failed to deliver booking alert to admin (${adminEmail}):`, adminErr);
-        }
-      }
-    } else {
-      console.warn(
-        `ℹ️ [email-nodemailer] SMTP is not configured (SMTP_USER, SMTP_PASS, SMTP_HOST/SMTP_SERVICE). Live email dispatch skipped. Email recorded locally.`
-      );
+    // 2. Send notification to Resort Admin
+    if (adminEmail && adminEmail.toLowerCase() !== guestEmailRaw.toLowerCase()) {
+      const adminHtml = `
+        <div style="background:#f0fdf4;border:1px solid #86efac;padding:12px 16px;margin-bottom:16px;border-radius:6px;font-family:sans-serif;font-size:13px;color:#166534;">
+          <strong>Admin Notification:</strong> A new booking submission was received from <strong>${guestName}</strong> (${guestEmail}, phone: ${guestPhone}).
+        </div>
+        ${html}
+      `;
+      const adminResult = await sendEmail({
+        from: fromEmail,
+        to: adminEmail,
+        subject: `[Admin Alert - Guest: ${guestNameRaw}] ${subject}`,
+        html: adminHtml,
+        text: `[Admin Alert: New booking from ${guestNameRaw} (${guestEmailRaw})]\n\n${plainText}`,
+      });
+      adminSent = adminResult.sent;
     }
 
     // 3. Persist a backup copy in logs/emails/
@@ -377,7 +423,7 @@ Contact: +94 76 400 1245 | info.royalmationresort@gmail.com
             delivery: guestSent || adminSent ? "SENT" : "LOGGED",
             guestDelivered: guestSent,
             adminDelivered: adminSent,
-            service: "nodemailer",
+            service: env.RESEND_API_KEY ? "resend" : "nodemailer",
           },
         },
       })
